@@ -1,0 +1,25 @@
+# NimbleVault – Python dependencies
+# Pin major versions; use >= for minor patch flexibility
+
+# ── Settings & Validation ──────────────────────────────────────────────────────
+pydantic>=2.7.0
+pydantic-settings>=2.3.0
+
+# ── Database ───────────────────────────────────────────────────────────────────
+sqlalchemy[asyncio]>=2.0.30
+aiosqlite>=0.20.0
+
+# ── Google APIs ────────────────────────────────────────────────────────────────
+google-api-python-client>=2.130.0
+google-auth>=2.30.0
+google-auth-oauthlib>=1.2.0
+
+# ── Gemini AI ─────────────────────────────────────────────────────────────────
+google-genai>=1.0.0
+
+# ── HTTP ───────────────────────────────────────────────────────────────────────
+httpx>=0.27.0
+
+# ── Utilities ─────────────────────────────────────────────────────────────────
+python-dotenv>=1.0.1
+tqdm>=4.66.0
