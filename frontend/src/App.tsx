@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
 import {
   Activity, AlertCircle, ArrowUpRight,
   CheckCircle2, Clock3, Cloud, Database,
@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import './App.css'
 
-const API = 'http://127.0.0.1:8000'
+const API = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 
 type Page = 'Overview' | 'Videos' | 'Pipeline' | 'Run History' | 'Settings'
 
@@ -98,55 +98,134 @@ function App() {
   const [error, setError] = useState('')
   const [folderId, setFolderId] = useState('')
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [mobileMenu, setMobileMenu] = useState(false)
+ const [notice, setNotice] = useState('')
+const [mobileMenu, setMobileMenu] = useState(false)
+
+// NimbleVault administrator authentication
+const [token, setToken] = useState<string>(
+  () => sessionStorage.getItem('nimblevault_token') || ''
+)
+const [password, setPassword] = useState('')
+const [loginError, setLoginError] = useState('')
+const [loginLoading, setLoginLoading] = useState(false)
 
   const loadData = useCallback(async (showLoader = false) => {
-    if (showLoader) setRefreshing(true)
+  if (!token) {
+    setLoading(false)
+    return
+  }
 
-    try {
-      const health = await fetch(`${API}/api/health`)
-      setApiOnline(health.ok)
+  if (showLoader) setRefreshing(true)
 
-      if (!health.ok) throw new Error('Backend health check failed')
+  try {
+    const health = await fetch(`${API}/api/health`)
+    setApiOnline(health.ok)
 
-      const [dashboardResponse, jobsResponse, runsResponse] =
-        await Promise.all([
-          fetch(`${API}/api/dashboard`),
-          fetch(`${API}/api/jobs`),
-          fetch(`${API}/api/runs`),
-        ])
+    if (!health.ok) throw new Error('Backend health check failed')
 
-      if (!dashboardResponse.ok || !jobsResponse.ok || !runsResponse.ok) {
-        throw new Error('Unable to load dashboard data')
-      }
+    const headers = {
+      Authorization: `Bearer ${token}`,
+    }
 
-      const [dashboard, jobData, runData] = await Promise.all([
-        dashboardResponse.json(),
-        jobsResponse.json(),
-        runsResponse.json(),
+    const [dashboardResponse, jobsResponse, runsResponse] =
+      await Promise.all([
+        fetch(`${API}/api/dashboard`, { headers }),
+        fetch(`${API}/api/jobs`, { headers }),
+        fetch(`${API}/api/runs`, { headers }),
       ])
 
-      setStats(dashboard)
-      setJobs(jobData)
-      setRuns(runData)
-      setError('')
-    } catch (err) {
-      setApiOnline(false)
-      setError(
-        err instanceof Error ? err.message : 'Unable to connect to API'
-      )
-    } finally {
-      setLoading(false)
-      setRefreshing(false)
+    if (
+      dashboardResponse.status === 401 ||
+      jobsResponse.status === 401 ||
+      runsResponse.status === 401
+    ) {
+      sessionStorage.removeItem('nimblevault_token')
+      setToken('')
+      setError('Your session expired. Please log in again.')
+      return
     }
-  }, [])
+
+    if (
+      !dashboardResponse.ok ||
+      !jobsResponse.ok ||
+      !runsResponse.ok
+    ) {
+      throw new Error('Unable to load dashboard data')
+    }
+
+    const [dashboard, jobData, runData] = await Promise.all([
+      dashboardResponse.json(),
+      jobsResponse.json(),
+      runsResponse.json(),
+    ])
+
+    setStats(dashboard)
+    setJobs(jobData)
+    setRuns(runData)
+    setError('')
+  } catch (err) {
+    setApiOnline(false)
+    setError(
+      err instanceof Error ? err.message : 'Unable to connect to API'
+    )
+  } finally {
+    setLoading(false)
+    setRefreshing(false)
+  }
+}, [token])
+const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault()
+  setLoginLoading(true)
+  setLoginError('')
+
+  try {
+    const response = await fetch(`${API}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    })
+
+    const result = await response.json()
+
+    if (!response.ok) {
+      throw new Error(result.detail || 'Login failed')
+    }
+
+    sessionStorage.setItem('nimblevault_token', result.access_token)
+    setToken(result.access_token)
+    setPassword('')
+    setLoginError('')
+  } catch (err) {
+    setLoginError(
+      err instanceof Error ? err.message : 'Unable to log in'
+    )
+  } finally {
+    setLoginLoading(false)
+  }
+}
+
+const handleLogout = () => {
+  sessionStorage.removeItem('nimblevault_token')
+  setToken('')
+  setPassword('')
+  setStats(emptyStats)
+  setJobs([])
+  setRuns([])
+  setPage('Overview')
+}
 
   useEffect(() => {
-    loadData()
-    const timer = window.setInterval(() => loadData(), 5000)
-    return () => window.clearInterval(timer)
-  }, [loadData])
+  if (!token) {
+    setLoading(false)
+    return
+  }
+
+  loadData()
+
+  const timer = window.setInterval(() => loadData(), 5000)
+
+  return () => window.clearInterval(timer)
+}, [loadData, token])
 
   const startAction = async (
     endpoint: string,
@@ -159,10 +238,18 @@ function App() {
 
     try {
       const response = await fetch(`${API}${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      })
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+  },
+  ...(body ? { body: JSON.stringify(body) } : {}),
+})
+
+if (response.status === 401) {
+  handleLogout()
+  throw new Error('Your session expired. Please log in again.')
+}
 
       const result = await response.json()
 
@@ -214,7 +301,56 @@ function App() {
     { label: 'Pending', value: stats.pending, icon: Clock3, color: 'amber', change: 'Waiting in queue' },
     { label: 'Failed', value: stats.failed, icon: AlertCircle, color: 'red', change: 'Need attention' },
   ]
+if (!token) {
+  return (
+    <div className="login-shell">
+      <div className="login-card">
+        <div className="login-brand">
+          <div className="login-brand-icon">
+            <Zap size={24} />
+          </div>
+          <div>
+            <strong>NimbleVault</strong>
+            <span>Administrator access</span>
+          </div>
+        </div>
 
+        <h1>Welcome back</h1>
+        <p>Sign in to manage your video automation workspace.</p>
+
+        <form onSubmit={handleLogin}>
+          <label htmlFor="admin-password">
+            Administrator password
+          </label>
+
+          <input
+            id="admin-password"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Enter your admin password"
+            autoComplete="current-password"
+            required
+          />
+
+          {loginError && (
+            <div role="alert" className="login-error">
+              {loginError}
+            </div>
+          )}
+
+          <button type="submit" disabled={loginLoading}>
+            {loginLoading ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+
+        <div className="login-footer">
+          Secure administrator sign-in
+        </div>
+      </div>
+    </div>
+  )
+}
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileMenu ? 'sidebar-open' : ''}`}>
@@ -308,6 +444,12 @@ function App() {
             >
               <RefreshCw size={17} className={refreshing ? 'spinning' : ''} />
             </button>
+            <button
+  className="secondary-button"
+  onClick={handleLogout}
+>
+  Log out
+</button>
             <div className="top-avatar">NV</div>
           </div>
         </header>

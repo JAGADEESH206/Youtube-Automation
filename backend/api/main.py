@@ -7,7 +7,18 @@ from pathlib import Path
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks
+from fastapi import (
+    FastAPI,
+    HTTPException,
+    BackgroundTasks,
+    Depends,
+)
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+import hashlib
+import hmac
+import base64
+import json
+import time
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
@@ -17,6 +28,9 @@ from app.core.database import engine, Base, AsyncSessionLocal
 from app.models.video import VideoJob, VideoJobSchema
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+from dotenv import load_dotenv
+
+load_dotenv(BACKEND_DIR / ".env")
 SCRIPTS_DIR = BACKEND_DIR / "scripts"
 
 app = FastAPI(
@@ -25,12 +39,21 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# Local React development URL
+# Frontend URLs allowed to communicate with this API
+frontend_origins = os.getenv(
+    "FRONTEND_URL",
+    "http://localhost:5173"
+)
+
+allowed_origins = [
+    origin.strip()
+    for origin in frontend_origins.split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -40,7 +63,143 @@ app.add_middleware(
 # Use a persistent task queue for production.
 runs = {}
 
+# --------------------------------------------------
+# NimbleVault administrator authentication
+# --------------------------------------------------
 
+security = HTTPBearer(auto_error=False)
+
+
+def encode_token(payload: dict) -> str:
+    """Create a signed access token using HMAC-SHA256."""
+
+    secret = os.getenv("AUTH_SECRET_KEY", "")
+
+    if len(secret) < 32:
+        raise HTTPException(
+            status_code=500,
+            detail="Authentication is not configured securely.",
+        )
+
+    header = {"alg": "HS256", "typ": "JWT"}
+
+    def encode(data):
+        raw = json.dumps(
+            data,
+            separators=(",", ":"),
+        ).encode()
+
+        return base64.urlsafe_b64encode(
+            raw
+        ).rstrip(b"=").decode()
+
+    message = f"{encode(header)}.{encode(payload)}"
+
+    signature = hmac.new(
+        secret.encode(),
+        message.encode(),
+        hashlib.sha256,
+    ).digest()
+
+    encoded_signature = base64.urlsafe_b64encode(
+        signature
+    ).rstrip(b"=").decode()
+
+    return f"{message}.{encoded_signature}"
+
+
+def verify_token(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+):
+    if credentials is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Please log in to access NimbleVault.",
+        )
+
+    secret = os.getenv("AUTH_SECRET_KEY", "")
+
+    if len(secret) < 32:
+        raise HTTPException(
+            status_code=500,
+            detail="Authentication is not configured securely.",
+        )
+
+    try:
+        parts = credentials.credentials.split(".")
+
+        if len(parts) != 3:
+            raise ValueError("Invalid token")
+
+        message = f"{parts[0]}.{parts[1]}"
+
+        expected_signature = hmac.new(
+            secret.encode(),
+            message.encode(),
+            hashlib.sha256,
+        ).digest()
+
+        supplied_signature = base64.urlsafe_b64decode(
+            parts[2] + "=" * (-len(parts[2]) % 4)
+        )
+
+        if not hmac.compare_digest(
+            expected_signature,
+            supplied_signature,
+        ):
+            raise ValueError("Invalid signature")
+
+        payload = json.loads(
+            base64.urlsafe_b64decode(
+                parts[1] + "=" * (-len(parts[1]) % 4)
+            )
+        )
+
+        if payload.get("exp", 0) < time.time():
+            raise ValueError("Token expired")
+
+        if payload.get("sub") != "admin":
+            raise ValueError("Invalid user")
+
+        return payload
+
+    except Exception:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired login session.",
+        )
+
+
+@app.post("/api/auth/login")
+async def login(request: dict):
+    configured_password = os.getenv("ADMIN_PASSWORD", "")
+    supplied_password = str(request.get("password", ""))
+
+    if not configured_password:
+        raise HTTPException(
+            status_code=500,
+            detail="Administrator password is not configured.",
+        )
+
+    if not hmac.compare_digest(
+        supplied_password,
+        configured_password,
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect administrator password.",
+        )
+
+    token = encode_token({
+        "sub": "admin",
+        "exp": int(time.time()) + (12 * 60 * 60),
+    })
+
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "expires_in": 43200,
+    }
 class PipelineRequest(BaseModel):
     folder_id: str = Field(min_length=5, max_length=200)
     dry_run: bool = True
@@ -131,7 +290,7 @@ async def health():
     }
 
 
-@app.get("/api/dashboard")
+@app.get("/api/dashboard", dependencies=[Depends(verify_token)])
 async def dashboard():
     async with AsyncSessionLocal() as session:
         result = await session.execute(
@@ -163,7 +322,7 @@ async def dashboard():
     }
 
 
-@app.get("/api/jobs")
+@app.get("/api/jobs", dependencies=[Depends(verify_token)])
 async def get_jobs():
     async with AsyncSessionLocal() as session:
         result = await session.execute(
@@ -181,7 +340,7 @@ async def get_jobs():
     ]
 
 
-@app.get("/api/runs/{run_id}")
+@app.get("/api/runs/{run_id}", dependencies=[Depends(verify_token)])
 async def get_run(run_id: str):
     run = runs.get(run_id)
 
@@ -194,7 +353,7 @@ async def get_run(run_id: str):
     return run
 
 
-@app.post("/api/pipeline/demo")
+@app.post("/api/pipeline/demo", dependencies=[Depends(verify_token)])
 async def start_demo(background_tasks: BackgroundTasks):
     run_id = create_run([])
 
@@ -210,7 +369,7 @@ async def start_demo(background_tasks: BackgroundTasks):
     }
 
 
-@app.post("/api/pipeline/scan")
+@app.post("/api/pipeline/scan", dependencies=[Depends(verify_token)])
 async def scan_drive(
     request: PipelineRequest,
     background_tasks: BackgroundTasks,
@@ -234,7 +393,7 @@ async def scan_drive(
     }
 
 
-@app.post("/api/pipeline/run")
+@app.post("/api/pipeline/run", dependencies=[Depends(verify_token)])
 async def run_pipeline(
     request: PipelineRequest,
     background_tasks: BackgroundTasks,
@@ -274,6 +433,6 @@ async def run_pipeline(
     }
 
 
-@app.get("/api/runs")
+@app.get("/api/runs", dependencies=[Depends(verify_token)])
 async def get_runs():
     return list(runs.values())[::-1]
