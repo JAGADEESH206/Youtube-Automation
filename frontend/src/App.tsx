@@ -101,7 +101,7 @@ function App() {
  const [notice, setNotice] = useState('')
 const [mobileMenu, setMobileMenu] = useState(false)
 
-// NimbleVault administrator authentication
+// Vidyora administrator authentication
 const [token, setToken] = useState<string>(
   () => sessionStorage.getItem('nimblevault_token') || ''
 )
@@ -310,7 +310,7 @@ if (!token) {
             <Zap size={24} />
           </div>
           <div>
-            <strong>NimbleVault</strong>
+            <strong>Vidyora</strong>
             <span>Administrator access</span>
           </div>
         </div>
@@ -357,7 +357,7 @@ if (!token) {
         <div className="brand">
           <div className="brand-icon"><Zap size={22} /></div>
           <div>
-            <h1>NimbleVault</h1>
+            <h1>Vidyora</h1>
             <span>VIDEO AUTOMATION</span>
           </div>
           <button className="mobile-close" onClick={() => setMobileMenu(false)}>
@@ -366,7 +366,7 @@ if (!token) {
         </div>
 
         <div className="workspace">
-          <div className="workspace-avatar">N</div>
+          <div className="workspace-avatar">V</div>
           <div>
             <strong>My Workspace</strong>
             <span>Personal account</span>
@@ -407,9 +407,9 @@ if (!token) {
             <p>Connected to your local FastAPI service.</p>
           </div>
           <div className="profile">
-            <div className="profile-avatar">NV</div>
+            <div className="profile-avatar">V</div>
             <div>
-              <strong>NimbleVault User</strong>
+              <strong>Vidyora User</strong>
               <span>Administrator</span>
             </div>
             <Settings size={17} />
@@ -450,7 +450,7 @@ if (!token) {
 >
   Log out
 </button>
-            <div className="top-avatar">NV</div>
+            <div className="top-avatar">V</div>
           </div>
         </header>
 
@@ -476,7 +476,7 @@ if (!token) {
               <section className="welcome-section">
                 <div>
                   <div className="eyebrow"><span className="eyebrow-line" /> AUTOMATION OVERVIEW</div>
-                  <h2>Welcome to <span>NimbleVault.</span></h2>
+                  <h2>Welcome to <span>Vidyora.</span></h2>
                   <p>Manage your video automation workflow from one place.</p>
                 </div>
                 <button className="primary-button" onClick={() => setPage('Pipeline')}>
@@ -677,15 +677,15 @@ if (!token) {
                 <button className="secondary-button settings-refresh" onClick={() => loadData(true)}><RefreshCw size={16}/> Test connection</button>
               </section>
               <section className="panel">
-                <div className="panel-heading"><div><h3>About NimbleVault</h3><p>Video automation workspace</p></div></div>
-                <p className="about-text">NimbleVault connects a React dashboard to your existing FastAPI automation backend. Existing backend services and credentials remain in the backend.</p>
+                <div className="panel-heading"><div><h3>About Vidyora</h3><p>Video automation workspace</p></div></div>
+                <p className="about-text">Vidyora connects a React dashboard to your existing FastAPI automation backend. Existing backend services and credentials remain in the backend.</p>
               </section>
             </>
           )}
         </div>
 
         <footer className="footer">
-          <span>© 2026 NimbleVault</span>
+          <span>© 2026 Vidyora</span>
           <span><span className={`connection-dot ${apiOnline ? 'online' : ''}`} /> {apiOnline ? 'All systems operational' : 'Waiting for API'}</span>
           <span>Built for video automation <Zap size={13}/></span>
         </footer>
