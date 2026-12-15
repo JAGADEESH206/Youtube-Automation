@@ -1,5 +1,5 @@
 <p align="center">
-  <h1 align="center">🏛️ NimbleVault</h1>
+  <h1 align="center">🏛️ Vidyora</h1>
   <p align="center">
     <strong>AI-Powered Video Content Automation Pipeline</strong>
   </p>
@@ -56,11 +56,11 @@
 
 ## Overview
 
-NimbleVault is a Python-based backend automation platform that processes video files stored in Google Drive and publishes them to YouTube with AI-generated metadata. The system orchestrates four Google ecosystem services — **Google Drive**, **Google Gemini AI**, **YouTube Data API v3**, and **SQLite** — into a cohesive, fault-tolerant content pipeline.
+Vidyora is a Python-based backend automation platform that processes video files stored in Google Drive and publishes them to YouTube with AI-generated metadata.
 
 ```
   ┌──────────────┐         ┌──────────────┐         ┌──────────────┐         ┌──────────────┐
-  │ Google Drive  │────────▶│  NimbleVault │────────▶│  Gemini AI   │────────▶│   YouTube    │
+  │ Google Drive  │────────▶│  Vidyora │────────▶│  Gemini AI   │────────▶│   YouTube    │
   │              │ Discover │   Engine     │ Generate│  Metadata    │ Upload  │   Channel    │
   │  Video Files │ & Download│             │  Title  │              │  Video  │              │
   └──────────────┘         │  ┌────────┐  │         └──────────────┘         └──────────────┘
@@ -70,7 +70,7 @@ NimbleVault is a Python-based backend automation platform that processes video f
                            └──────────────┘
 ```
 
-> **Design Philosophy:** NimbleVault is intentionally built as a **backend automation engine and CLI** — not a web application. This keeps the execution environment lightweight and makes the pipeline suitable for local execution, scheduled cron jobs, CI/CD integration, and command-line workflows.
+> **> **Design Philosophy:** Vidyora combines a modern web interface with a powerful backend automation engine. The frontend provides an interface for users to interact with the platform, while the backend handles video processing, Google Drive integration, AI-powered metadata generation, and YouTube publishing. The architecture separates user interaction from background automation for better maintainability, scalability, and reliability.
 
 ---
 
@@ -133,7 +133,7 @@ NimbleVault is a Python-based backend automation platform that processes video f
                                  │  2. Chunked download (8 MB segments)
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│                       NimbleVault Engine                             │
+│                       Vidyora Engine                                │
 │                                                                     │
 │   ┌───────────────────┐  ┌───────────────────┐  ┌────────────────┐ │
 │   │  drive_service.py │  │ gemini_service.py │  │ youtube_service│ │
@@ -199,7 +199,7 @@ NimbleVault is a Python-based backend automation platform that processes video f
 ## Project Structure
 
 ```
-nimblevault/
+Vidyora/
 │
 ├── README.md                           # This file
 ├── .gitignore                          # Excludes secrets, venvs, caches, media files
@@ -267,7 +267,7 @@ nimblevault/
 
 ```bash
 git clone <repository-url>
-cd nimblevault/backend
+cd Vidyora/backend
 ```
 
 **2. Create and activate a virtual environment:**
@@ -310,7 +310,7 @@ All runtime configuration is loaded from the `.env` file via [pydantic-settings]
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `DATABASE_URL` | SQLite connection string | `sqlite+aiosqlite:///nimblevault.db` |
+| `DATABASE_URL` | SQLite connection string | `sqlite+aiosqlite:///vidyora.db` |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Path to Google Drive Service Account key file | `service_account.json` |
 | `GOOGLE_DRIVE_FOLDER_ID` | Default Drive folder ID to scan (optional, overridable via `--folder-id`) | *(empty)* |
 | `YOUTUBE_CLIENT_SECRETS_JSON` | Path to YouTube OAuth2 client credentials | `client_secrets.json` |
@@ -320,7 +320,7 @@ All runtime configuration is loaded from the `.env` file via [pydantic-settings]
 | `GEMINI_API_KEY` | Gemini API authentication key | *(empty — triggers fallback engine)* |
 | `GEMINI_MODEL` | Gemini model for metadata generation | `gemini-3.5-flash-lite` |
 | `TEMP_DOWNLOAD_DIR` | Local directory for temporary video downloads | System temp dir |
-| `APP_NAME` | Application name | `NimbleVault` |
+| `APP_NAME` | Application name | `Vidyora` |
 | `DEBUG` | Enable SQLAlchemy debug logging | `false` |
 
 ---
@@ -342,7 +342,7 @@ Live execution requires three Google API integrations. Each is independently con
 
 ### 2. Google Drive API
 
-NimbleVault uses a **Google Service Account** for non-interactive Drive access.
+Vidyora uses a **Google Service Account** for non-interactive Drive access.
 
 **Step-by-step:**
 
@@ -382,7 +382,7 @@ NimbleVault uses a **Google Service Account** for non-interactive Drive access.
    ```
 
 2. **Configure the OAuth consent screen:**
-   - Set an application name (e.g., `NimbleVault`).
+   - Set an application name (e.g., `Vidyora`).
    - For external testing, add the authorizing Google account as a **test user**.
 
 3. **Create an OAuth 2.0 Client ID:**
@@ -535,7 +535,7 @@ The full Google Drive path is preserved throughout as contextual input for metad
 
 ## Database & State Management
 
-NimbleVault uses **SQLite** via **aiosqlite** for fully async database operations, managed through **SQLAlchemy 2.0's** async engine and session factory.
+Vidyora uses **SQLite** via **aiosqlite** for fully async database operations, managed through **SQLAlchemy 2.0's** async engine and session factory.
 
 ### State Machine
 
@@ -587,7 +587,7 @@ NimbleVault uses **SQLite** via **aiosqlite** for fully async database operation
 SQLite was chosen deliberately for this project:
 
 1. **Zero infrastructure** — No database server to install, configure, or manage.
-2. **Single-file portability** — The entire database is one `nimblevault.db` file.
+2. **Single-file portability** — The entire database is one `vidyora.db` file.
 3. **Async compatibility** — `aiosqlite` provides a native async interface for SQLAlchemy.
 4. **Appropriate scale** — A local automation pipeline does not need PostgreSQL-level concurrency.
 5. **Reviewer-friendly** — Evaluators can run the project immediately without database setup.
@@ -669,14 +669,15 @@ The `GeminiService` analyzes the **full Google Drive folder path** to generate c
 
 ## Design Decisions & Rationale
 
-### 1. Backend CLI vs. Web UI
+### 1. Web Interface + Backend Automation Architecture
 
-**Decision:** Build a CLI automation engine, not a web application.
+**Decision:** Build a web-based platform supported by a dedicated backend automation engine.
 
 **Rationale:**
-- The core problem is batch video processing — a background workflow, not an interactive user interface.
-- A CLI is trivially scriptable, composable with `cron`/Task Scheduler, and requires zero frontend infrastructure.
-- Local-first execution simplifies deployment and avoids the overhead of a web server, session management, and frontend build tooling.
+- The frontend provides a user interface for interacting with the Vidyora platform.
+- The backend manages video processing and integrations with Google Drive, Gemini AI, and YouTube.
+- Separating frontend and backend responsibilities improves maintainability and allows each component to be developed and deployed independently.
+- The backend automation engine supports structured workflows for reliable video processing and publishing.
 
 ### 2. Service-Oriented Module Design
 
@@ -919,5 +920,5 @@ The demo executes all four benchmark scenarios (Weekly Vlog, Product Tutorial, I
 ---
 
 <p align="center">
-  <sub>Built with Python · Powered by Google Gemini AI · NimbleVault</sub>
+  <sub>Built with Python · Powered by Google Gemini AI · Vidyora</sub>
 </p>
