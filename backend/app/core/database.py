@@ -1,3 +1,4 @@
+
 """
 NimbleVault – Async Database Engine & Session Factory
 """
@@ -17,20 +18,32 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
-# Normalize database URL for aiosqlite compatibility
 _db_url = settings.DATABASE_URL
 _engine_kwargs: dict = {"echo": settings.DEBUG}
 
-if _db_url.startswith("sqlite://") and not _db_url.startswith("sqlite+aiosqlite://"):
-    _db_url = _db_url.replace("sqlite://", "sqlite+aiosqlite://", 1)
+# Support SQLite locally and PostgreSQL on Render/Neon.
+if _db_url.startswith("sqlite://"):
+    _db_url = _db_url.replace(
+        "sqlite://", "sqlite+aiosqlite://", 1
+    )
 
-# ── Engine ─────────────────────────────────────────────────────────────────────
+elif _db_url.startswith("postgres://"):
+    _db_url = _db_url.replace(
+        "postgres://", "postgresql+asyncpg://", 1
+    )
+
+elif _db_url.startswith("postgresql://"):
+    _db_url = _db_url.replace(
+        "postgresql://", "postgresql+asyncpg://", 1
+    )
+
+# Create the async database engine.
 engine = create_async_engine(
     _db_url,
+    pool_pre_ping=True,
     **_engine_kwargs,
 )
 
-# ── Session factory ────────────────────────────────────────────────────────────
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
     class_=AsyncSession,
@@ -40,12 +53,10 @@ AsyncSessionLocal = async_sessionmaker(
 )
 
 
-# ── Base declarative class ─────────────────────────────────────────────────────
 class Base(DeclarativeBase):
     pass
 
 
-# ── Dependency helper ──────────────────────────────────────────────────────────
 @asynccontextmanager
 async def get_db_context() -> AsyncGenerator[AsyncSession, None]:
     """Context-manager session for use inside background tasks."""
