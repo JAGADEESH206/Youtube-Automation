@@ -23,7 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 
-# Existing NimbleVault database and model
+# Existing Vidyora database and model
 from app.core.database import engine, Base, AsyncSessionLocal
 from app.models.video import VideoJob, VideoJobSchema
 
@@ -34,8 +34,8 @@ load_dotenv(BACKEND_DIR / ".env")
 SCRIPTS_DIR = BACKEND_DIR / "scripts"
 
 app = FastAPI(
-    title="NimbleVault API",
-    description="API for the NimbleVault video automation platform",
+    title="Vidyora API",
+    description="API for the Vidyora video automation platform",
     version="1.0.0",
 )
 
@@ -64,7 +64,7 @@ app.add_middleware(
 runs = {}
 
 # --------------------------------------------------
-# NimbleVault administrator authentication
+# Vidyora administrator authentication
 # --------------------------------------------------
 
 security = HTTPBearer(auto_error=False)
@@ -114,7 +114,7 @@ def verify_token(
     if credentials is None:
         raise HTTPException(
             status_code=401,
-            detail="Please log in to access NimbleVault.",
+            detail="Please log in to access Vidyora.",
         )
 
     secret = os.getenv("AUTH_SECRET_KEY", "")
@@ -206,7 +206,7 @@ class PipelineRequest(BaseModel):
 
 
 def run_script(run_id: str, arguments: list[str]):
-    """Run an existing NimbleVault CLI script."""
+    """Run an existing Vidyora CLI script."""
     runs[run_id]["status"] = "RUNNING"
     runs[run_id]["started_at"] = datetime.now(
         timezone.utc
@@ -276,7 +276,7 @@ async def startup():
 @app.get("/")
 async def root():
     return {
-        "name": "NimbleVault API",
+        "name": "Vidyora API",
         "status": "online",
         "docs": "/docs",
     }
@@ -286,7 +286,7 @@ async def root():
 async def health():
     return {
         "status": "healthy",
-        "service": "NimbleVault API",
+        "service": "Vidyora API",
     }
 
 
