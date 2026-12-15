@@ -1,5 +1,5 @@
 """
-NimbleVault – Application Configuration
+Vidyora – Application Configuration
 Loads all settings from environment variables via pydantic-settings.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     # ── Application ────────────────────────────────────────────────────────────
-    APP_NAME: str = "NimbleVault"
+    APP_NAME: str = "Vidyora"
     DEBUG: bool = False
 
     # ── Database ───────────────────────────────────────────────────────────────
